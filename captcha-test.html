@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CAPTCHA Test</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0e1a;
+    --panel: #0f1629;
+    --border: #1e3a5f;
+    --accent: #00d4ff;
+    --accent2: #ff6b35;
+    --success: #00ff88;
+    --error: #ff3366;
+    --text: #c8d8e8;
+    --dim: #4a6080;
+    --glow: 0 0 20px rgba(0, 212, 255, 0.4);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    font-family: 'Share Tech Mono', monospace;
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+
+  /* Animated grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,212,255,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,212,255,0.04) 1px, transparent 1px);
+    background-size: 40px 40px;
+    animation: gridMove 20s linear infinite;
+    pointer-events: none;
+  }
+
+  @keyframes gridMove {
+    0% { transform: translateY(0); }
+    100% { transform: translateY(40px); }
+  }
+
+  /* Scanlines */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.08) 2px,
+      rgba(0,0,0,0.08) 4px
+    );
+    pointer-events: none;
+    z-index: 100;
+  }
+
+  .container {
+    position: relative;
+    z-index: 10;
+    width: 440px;
+    max-width: 95vw;
+  }
+
+  .header {
+    text-align: center;
+    margin-bottom: 32px;
+  }
+
+  .header .logo {
+    font-family: 'Orbitron', sans-serif;
+    font-weight: 900;
+    font-size: 11px;
+    letter-spacing: 6px;
+    color: var(--dim);
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+
+  .header h1 {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--accent);
+    text-shadow: var(--glow);
+    letter-spacing: 2px;
+  }
+
+  .header .subtitle {
+    font-size: 11px;
+    color: var(--dim);
+    letter-spacing: 3px;
+    margin-top: 6px;
+  }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 32px;
+    position: relative;
+    box-shadow: 0 0 40px rgba(0,212,255,0.08), inset 0 1px 0 rgba(255,255,255,0.05);
+  }
+
+  /* Corner decorations */
+  .card::before, .card::after {
+    content: '';
+    position: absolute;
+    width: 16px;
+    height: 16px;
+    border-color: var(--accent);
+    border-style: solid;
+  }
+  .card::before {
+    top: -1px; left: -1px;
+    border-width: 2px 0 0 2px;
+  }
+  .card::after {
+    bottom: -1px; right: -1px;
+    border-width: 0 2px 2px 0;
+  }
+
+  .section-label {
+    font-size: 9px;
+    letter-spacing: 4px;
+    color: var(--dim);
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+
+  /* CAPTCHA Canvas Area */
+  .captcha-wrap {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+
+  .captcha-canvas-box {
+    position: relative;
+    flex: 1;
+    border: 1px solid var(--border);
+    background: #06090f;
+    border-radius: 3px;
+    overflow: hidden;
+  }
+
+  .captcha-canvas-box::before {
+    content: 'VERIFY HUMAN';
+    position: absolute;
+    top: 4px; right: 6px;
+    font-size: 7px;
+    letter-spacing: 2px;
+    color: rgba(0,212,255,0.2);
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  canvas#captchaCanvas {
+    display: block;
+    width: 100%;
+    height: 80px;
+  }
+
+  .captcha-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .icon-btn {
+    width: 36px;
+    height: 36px;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    color: var(--dim);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+    font-size: 16px;
+  }
+
+  .icon-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    box-shadow: 0 0 10px rgba(0,212,255,0.2);
+  }
+
+  /* Input */
+  .input-wrap {
+    position: relative;
+    margin-bottom: 20px;
+  }
+
+  .input-wrap input {
+    width: 100%;
+    background: #060b14;
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 13px 16px 13px 42px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 18px;
+    letter-spacing: 8px;
+    color: var(--accent);
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    text-transform: uppercase;
+  }
+
+  .input-wrap input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 15px rgba(0,212,255,0.15);
+  }
+
+  .input-wrap input::placeholder {
+    color: var(--dim);
+    letter-spacing: 3px;
+    font-size: 13px;
+  }
+
+  .input-icon {
+    position: absolute;
+    left: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--dim);
+    font-size: 15px;
+    pointer-events: none;
+  }
+
+  /* Attempts indicator */
+  .attempts-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+  }
+
+  .attempts-dots {
+    display: flex;
+    gap: 6px;
+  }
+
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--border);
+    transition: background 0.3s;
+  }
+
+  .dot.used { background: var(--error); box-shadow: 0 0 6px var(--error); }
+  .dot.current { background: var(--accent); box-shadow: 0 0 6px var(--accent); animation: pulse 1s infinite; }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  .attempts-label {
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--dim);
+  }
+
+  /* Submit Button */
+  .submit-btn {
+    width: 100%;
+    padding: 14px;
+    background: transparent;
+    border: 1px solid var(--accent);
+    border-radius: 3px;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 4px;
+    color: var(--accent);
+    cursor: pointer;
+    text-transform: uppercase;
+    transition: all 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .submit-btn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--accent);
+    transform: translateX(-100%);
+    transition: transform 0.3s ease;
+    z-index: 0;
+  }
+
+  .submit-btn:hover::before { transform: translateX(0); }
+  .submit-btn:hover { color: var(--bg); box-shadow: var(--glow); }
+  .submit-btn span { position: relative; z-index: 1; }
+
+  /* Result */
+  .result {
+    margin-top: 20px;
+    padding: 14px 16px;
+    border-radius: 3px;
+    font-size: 12px;
+    letter-spacing: 2px;
+    text-align: center;
+    display: none;
+    animation: fadeIn 0.3s ease;
+  }
+
+  .result.success {
+    display: block;
+    background: rgba(0,255,136,0.08);
+    border: 1px solid var(--success);
+    color: var(--success);
+    box-shadow: 0 0 20px rgba(0,255,136,0.15);
+  }
+
+  .result.error {
+    display: block;
+    background: rgba(255,51,102,0.08);
+    border: 1px solid var(--error);
+    color: var(--error);
+    box-shadow: 0 0 20px rgba(255,51,102,0.15);
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Score */
+  .score-panel {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 24px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border);
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--dim);
+  }
+
+  .score-item span {
+    display: block;
+    font-size: 18px;
+    font-family: 'Orbitron', sans-serif;
+    font-weight: 700;
+    margin-bottom: 2px;
+  }
+
+  .score-item .pass span { color: var(--success); }
+  .score-item .fail span { color: var(--error); }
+
+  /* Locked state */
+  .card.locked .captcha-canvas-box,
+  .card.locked input,
+  .card.locked .submit-btn {
+    opacity: 0.4;
+    pointer-events: none;
+  }
+
+  .locked-msg {
+    display: none;
+    text-align: center;
+    color: var(--error);
+    font-size: 11px;
+    letter-spacing: 3px;
+    margin-top: 12px;
+    animation: blink 1s step-end infinite;
+  }
+
+  .card.locked .locked-msg { display: block; }
+
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  .footer {
+    text-align: center;
+    margin-top: 20px;
+    font-size: 9px;
+    letter-spacing: 3px;
+    color: #1e2d3d;
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <div class="header">
+    <div class="logo">Security Protocol</div>
+    <h1>CAPTCHA TEST</h1>
+    <div class="subtitle">Human Verification System v2.0</div>
+  </div>
+
+  <div class="card" id="mainCard">
+    <div class="section-label">// Challenge Image</div>
+
+    <div class="captcha-wrap">
+      <div class="captcha-canvas-box">
+        <canvas id="captchaCanvas" width="280" height="80"></canvas>
+      </div>
+      <div class="captcha-actions">
+        <button class="icon-btn" onclick="newCaptcha()" title="New CAPTCHA">↺</button>
+        <button class="icon-btn" onclick="speakCaptcha()" title="Audio">♪</button>
+      </div>
+    </div>
+
+    <div class="section-label">// Enter Code</div>
+    <div class="input-wrap">
+      <span class="input-icon">▶</span>
+      <input type="text" id="captchaInput" maxlength="6" placeholder="TYPE CODE HERE" autocomplete="off" spellcheck="false">
+    </div>
+
+    <div class="attempts-row">
+      <div class="attempts-dots" id="attemptsDots"></div>
+      <div class="attempts-label" id="attemptsLabel">3 ATTEMPTS LEFT</div>
+    </div>
+
+    <button class="submit-btn" onclick="verifyCaptcha()"><span>VERIFY →</span></button>
+
+    <div class="result" id="result"></div>
+    <div class="locked-msg">⚠ ACCESS LOCKED — RELOAD TO RETRY</div>
+
+    <div class="score-panel">
+      <div class="score-item">
+        <div class="pass">
+          <span id="passCount">0</span>
+        </div>
+        PASSED
+      </div>
+      <div class="score-item" style="text-align:center">
+        <div style="color: var(--accent)">
+          <span id="totalCount">0</span>
+        </div>
+        TOTAL
+      </div>
+      <div class="score-item" style="text-align:right">
+        <div class="fail">
+          <span id="failCount">0</span>
+        </div>
+        FAILED
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">PROTECTED BY CAPTCHA PROTOCOL // NOT A ROBOT</div>
+</div>
+
+<script>
+// ─── CAPTCHA GENERATOR ──────────────────────────────────────────────
+
+const CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
+
+let currentCode = '';
+let attempts = 3;
+let maxAttempts = 3;
+let stats = { pass: 0, fail: 0, total: 0 };
+
+function randomChar() {
+  return CHARS[Math.floor(Math.random() * CHARS.length)];
+}
+
+function generateCode(len = 5) {
+  let code = '';
+  for (let i = 0; i < len; i++) code += randomChar();
+  return code;
+}
+
+function drawCaptcha(code) {
+  const canvas = document.getElementById('captchaCanvas');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+
+  ctx.clearRect(0, 0, W, H);
+
+  // Background noise
+  for (let i = 0; i < 4000; i++) {
+    ctx.fillStyle = `rgba(${rand(0,80)},${rand(100,180)},${rand(150,255)},${Math.random()*0.15})`;
+    ctx.fillRect(rand(0, W), rand(0, H), 1, 1);
+  }
+
+  // Random interference lines
+  for (let i = 0; i < 8; i++) {
+    ctx.strokeStyle = `rgba(${rand(0,100)},${rand(150,255)},${rand(200,255)},${0.1 + Math.random()*0.2})`;
+    ctx.lineWidth = Math.random() * 1.5;
+    ctx.beginPath();
+    ctx.moveTo(rand(0, W), rand(0, H));
+    ctx.bezierCurveTo(rand(0,W), rand(0,H), rand(0,W), rand(0,H), rand(0,W), rand(0,H));
+    ctx.stroke();
+  }
+
+  // Draw each character with distortion
+  const charW = W / (code.length + 1);
+  for (let i = 0; i < code.length; i++) {
+    const x = charW * (i + 0.7) + rand(-4, 4);
+    const y = H / 2 + rand(-6, 6);
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate((Math.random() - 0.5) * 0.5);
+
+    // Random size between 22–30px
+    const size = rand(22, 30);
+    ctx.font = `${Math.random() > 0.5 ? 'bold' : ''} ${size}px 'Share Tech Mono', monospace`;
+
+    // Color: cyan or orange variants
+    const palette = [
+      `rgba(0,${rand(180,255)},${rand(220,255)},0.95)`,
+      `rgba(${rand(200,255)},${rand(80,140)},0,0.95)`,
+      `rgba(${rand(180,255)},${rand(180,255)},255,0.95)`,
+    ];
+    ctx.fillStyle = palette[Math.floor(Math.random() * palette.length)];
+
+    // Slight shadow
+    ctx.shadowColor = 'rgba(0,212,255,0.6)';
+    ctx.shadowBlur = 6;
+
+    ctx.fillText(code[i], 0, size / 3);
+    ctx.restore();
+  }
+
+  // Foreground noise dots
+  for (let i = 0; i < 500; i++) {
+    ctx.fillStyle = `rgba(${rand(100,255)},${rand(100,255)},${rand(200,255)},${Math.random()*0.12})`;
+    ctx.beginPath();
+    ctx.arc(rand(0,W), rand(0,H), Math.random()*1.5, 0, Math.PI*2);
+    ctx.fill();
+  }
+
+  // Wavy overlay lines
+  for (let i = 0; i < 3; i++) {
+    ctx.strokeStyle = `rgba(0,212,255,0.06)`;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let x = 0; x < W; x += 2) {
+      const y = H/2 + Math.sin((x + i*30) * 0.05) * rand(10,20);
+      x === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+}
+
+function rand(min, max) {
+  return Math.floor(Math.random() * (max - min + 1)) + min;
+}
+
+function newCaptcha() {
+  currentCode = generateCode(5);
+  drawCaptcha(currentCode);
+  document.getElementById('captchaInput').value = '';
+  document.getElementById('captchaInput').focus();
+  hideResult();
+}
+
+// ─── SPEECH ─────────────────────────────────────────────────────────
+
+function speakCaptcha() {
+  if (!window.speechSynthesis) return;
+  const utter = new SpeechSynthesisUtterance(currentCode.split('').join(' '));
+  utter.rate = 0.7;
+  utter.pitch = 1;
+  speechSynthesis.cancel();
+  speechSynthesis.speak(utter);
+}
+
+// ─── ATTEMPTS ───────────────────────────────────────────────────────
+
+function renderDots() {
+  const wrap = document.getElementById('attemptsDots');
+  wrap.innerHTML = '';
+  for (let i = 0; i < maxAttempts; i++) {
+    const d = document.createElement('div');
+    d.className = 'dot';
+    const used = maxAttempts - attempts;
+    if (i < used) d.classList.add('used');
+    else if (i === used && attempts > 0) d.classList.add('current');
+    wrap.appendChild(d);
+  }
+  const lbl = document.getElementById('attemptsLabel');
+  lbl.textContent = attempts === 0
+    ? '⚠ NO ATTEMPTS LEFT'
+    : `${attempts} ATTEMPT${attempts !== 1 ? 'S' : ''} LEFT`;
+}
+
+// ─── VERIFY ─────────────────────────────────────────────────────────
+
+function verifyCaptcha() {
+  if (attempts <= 0) return;
+
+  const input = document.getElementById('captchaInput').value.trim();
+  const result = document.getElementById('result');
+  stats.total++;
+
+  if (input.toLowerCase() === currentCode.toLowerCase()) {
+    stats.pass++;
+    showResult('success', '✓  ACCESS GRANTED — HUMAN VERIFIED');
+    attempts = maxAttempts; // Reset on success for next challenge
+    setTimeout(() => {
+      newCaptcha();
+      renderDots();
+    }, 1800);
+  } else {
+    attempts--;
+    stats.fail++;
+    if (attempts <= 0) {
+      showResult('error', `✗  ACCESS DENIED — CODE WAS: ${currentCode}`);
+      document.getElementById('mainCard').classList.add('locked');
+    } else {
+      showResult('error', `✗  INCORRECT — ${attempts} ATTEMPT${attempts !== 1 ? 'S' : ''} REMAINING`);
+      // Shake canvas
+      shakeCaptcha();
+      setTimeout(newCaptcha, 600);
+    }
+    renderDots();
+  }
+
+  updateStats();
+}
+
+function shakeCaptcha() {
+  const box = document.querySelector('.captcha-canvas-box');
+  box.style.animation = 'none';
+  box.style.transition = 'transform 0.05s';
+  let times = 0;
+  const interval = setInterval(() => {
+    box.style.transform = `translateX(${times % 2 === 0 ? -5 : 5}px)`;
+    times++;
+    if (times > 6) { clearInterval(interval); box.style.transform = ''; }
+  }, 50);
+}
+
+function showResult(type, msg) {
+  const r = document.getElementById('result');
+  r.className = 'result ' + type;
+  r.textContent = msg;
+}
+
+function hideResult() {
+  const r = document.getElementById('result');
+  r.className = 'result';
+  r.textContent = '';
+}
+
+function updateStats() {
+  document.getElementById('passCount').textContent = stats.pass;
+  document.getElementById('failCount').textContent = stats.fail;
+  document.getElementById('totalCount').textContent = stats.total;
+}
+
+// Allow Enter key
+document.getElementById('captchaInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') verifyCaptcha();
+});
+
+// ─── INIT ────────────────────────────────────────────────────────────
+renderDots();
+newCaptcha();
+</script>
+</body>
+</html>
